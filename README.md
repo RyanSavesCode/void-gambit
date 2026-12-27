@@ -1,6 +1,6 @@
 # Void Gambit
 
-Chess with spaceships on a hexagonal board. Each turn one ship moves **or** shoots; destroy the enemy Mothership to win.
+Chess with spaceships on an irregular, mirror-symmetric hex map. Each turn one ship moves **or** shoots; destroy the enemy Mothership to win.
 
 Open `index.html` in a browser (or `dist/void-gambit.html`, a single self-contained file built by `python3 build.py`).
 Play against the AI (Easy / Normal / Hard) or hot-seat with a friend.
