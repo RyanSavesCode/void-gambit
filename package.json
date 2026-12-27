@@ -1,0 +1,11 @@
+{
+  "name": "void-gambit",
+  "version": "1.1.0",
+  "description": "Chess-like spaceship strategy game with online multiplayer",
+  "private": true,
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node test/selfplay.js"
+  },
+  "engines": { "node": ">=12" }
+}

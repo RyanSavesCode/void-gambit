@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: void-gambit
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server/server.js

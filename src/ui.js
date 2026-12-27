@@ -19,15 +19,17 @@
   let size = 30, ox = 0, oy = 0, dpr = 1;
   let soundOn = true, audio = null;
   let stars = [];
+  let online = null, pendingView = null, viewFlip = false;
 
   // ---------- geometry ----------
-  const toPx = (q, r) => [ox + size * SQ3 * (q + r / 2), oy + size * 1.5 * r];
+  const toPx = (q, r) => { if (viewFlip) { q = -q; r = -r; } return [ox + size * SQ3 * (q + r / 2), oy + size * 1.5 * r]; };
   function fromPx(x, y) {
     const px = (x - ox) / size, py = (y - oy) / size;
     const fq = (SQ3 / 3) * px - py / 3, fr = (2 / 3) * py, fs = -fq - fr;
     let q = Math.round(fq), r = Math.round(fr); const s = Math.round(fs);
     const dq = Math.abs(q - fq), dr = Math.abs(r - fr), ds = Math.abs(s - fs);
     if (dq > dr && dq > ds) q = -r - s; else if (dr > ds) r = -q - s;
+    if (viewFlip) { q = -q; r = -r; }
     return E.inBounds(q, r) ? [q, r] : null;
   }
   function hexPath(c, x, y, s) {
@@ -96,7 +98,7 @@
     const col = COLORS[side];
     c.save();
     c.translate(x, y);
-    if (side === 'red') c.rotate(Math.PI);
+    if ((side === 'red') !== viewFlip) c.rotate(Math.PI);
     c.globalAlpha = alpha == null ? 1 : alpha;
     c.lineJoin = 'round';
     c.shadowColor = col.main; c.shadowBlur = s * 0.35;
@@ -175,12 +177,14 @@
   // ---------- helpers ----------
   const key = (q, r) => q + ',' + r;
   const shipAt = (s, q, r) => s.ships.find((x) => x.q === q && x.r === r);
-  const isAI = (side) => mode !== 'hotseat' && side === 'red';
+  const isAI = (side) => mode !== 'hotseat' && mode !== 'online' && side === 'red';
+  const sideName = (side) => (online && online.players[side] ? online.players[side] + ' (' + NAMES[side].split(' ')[0] + ')' : NAMES[side]);
   const busy = () => !!anim || aiThinking;
   const selected = () => (selectedId == null ? null : state.ships.find((x) => x.id === selectedId) || null);
   const label = (sh) => NAMES[sh.side].split(' ')[0] + ' ' + E.TYPES[sh.type].name;
 
   function canCommand(sh) {
+    if (mode === 'online' && !(online && online.side === sh.side && online.status === 'playing')) return false;
     return sh && sh.side === state.turn && !state.winner && !busy() && !isAI(state.turn);
   }
 
@@ -305,8 +309,9 @@
     return txt;
   }
 
-  function perform(a) {
+  function perform(a, fromServer) {
     if (anim) return;
+    if (mode === 'online' && !fromServer) window.Online.act(a, state.ply);
     if (a.type === 'pass') { state = E.applyAction(state, a).state; log(NAMES[E.other(state.turn)] + ' passes', 'sys'); afterTurn(); return; }
     const prev = state;
     const res = E.applyAction(state, a);
@@ -348,7 +353,11 @@
     selectedId = null; buildMode = false;
     log(describe(prev, a, res.events), prev.turn);
     history.push(prev);
-    later(an.total, () => { state = an.next; anim = null; afterTurn(); });
+    later(an.total, () => {
+      state = an.next; anim = null;
+      if (pendingView) { const v = pendingView; pendingView = null; syncOnline(v); if (anim) return; }
+      afterTurn();
+    });
     refresh();
   }
 
@@ -356,11 +365,14 @@
     if (state.winner) {
       const w = state.winner;
       const b = $('banner');
+      const reason = online && online.endReason && /resigned/.test(online.endReason) ? sideName(E.other(w)) + ' resigned.' : 'The enemy Mothership has been destroyed.';
+      const title = online && online.side ? (w === online.side ? 'VICTORY' : w === 'draw' ? 'STALEMATE' : 'DEFEAT') : NAMES[w] ? NAMES[w].toUpperCase() + ' WINS' : '';
       b.innerHTML = w === 'draw' ? 'STALEMATE<small>300 turns passed with both Motherships alive.</small>'
-        : '<span style="color:' + COLORS[w].main + '">' + NAMES[w].toUpperCase() + ' WINS</span><small>The enemy Mothership has been destroyed.</small>';
-      const btn = document.createElement('button'); btn.textContent = 'Play again'; btn.onclick = newGame; b.appendChild(btn);
+        : '<span style="color:' + COLORS[w].main + '">' + title + '</span><small>' + reason + '</small>';
+      const btn = document.createElement('button'); btn.textContent = mode === 'online' ? 'Back to lobby' : 'Play again';
+      btn.onclick = mode === 'online' ? () => window.Online.lobby() : newGame; b.appendChild(btn);
       b.classList.remove('hidden');
-      log(w === 'draw' ? 'Draw.' : NAMES[w] + ' wins!', 'sys');
+      log(w === 'draw' ? 'Draw.' : sideName(w) + ' wins!', 'sys');
     } else if (isAI(state.turn)) {
       aiThinking = true;
       later(120, () => {
@@ -373,17 +385,49 @@
   }
 
   function newGame() {
+    if (mode === 'online') { window.Online.lobby(); return; }
+    resetBoard();
+    log('New battle: ' + (mode === 'hotseat' ? 'two players' : 'you command the Azure Fleet vs ' + mode + ' AI') + '.', 'sys');
+    refresh();
+  }
+
+  function resetBoard() {
     timers.forEach(clearTimeout); timers = [];
     state = E.newGame(); history = []; anim = null; aiThinking = false; fx = [];
     selectedId = null; buildMode = false;
     $('banner').classList.add('hidden');
     $('log').innerHTML = '';
-    log('New battle: ' + (mode === 'hotseat' ? 'two players' : 'you command the Azure Fleet vs ' + mode + ' AI') + '.', 'sys');
+    pendingView = null;
+  }
+
+  function enterOnlineGame(view) {
+    resetBoard();
+    online = { id: view.id };
+    viewFlip = view.yourSide === 'red';
+    resize();
+    syncOnline(view);
+    log(view.yourSide ? 'You command the ' + NAMES[view.yourSide] + ' vs ' + view.players[E.other(view.yourSide)] + '.' : 'Spectating ' + view.players.blue + ' vs ' + view.players.red + '.', 'sys');
     refresh();
   }
 
+  function leaveOnlineGame() {
+    online = null; viewFlip = false;
+    resetBoard(); resize(); refresh();
+  }
+
+  function syncOnline(view) {
+    if (!online || online.id !== view.id) return;
+    Object.assign(online, { side: view.yourSide, players: view.players, status: view.status, endReason: view.endReason });
+    if (anim) { pendingView = view; return; }
+    const ns = view.state;
+    if (ns.ply === state.ply + 1 && view.lastAction) { perform(view.lastAction, true); return; }
+    const newlyOver = ns.winner && !state.winner;
+    if (ns.ply !== state.ply || newlyOver || ns.turn !== state.turn) { state = ns; selectedId = null; buildMode = false; }
+    if (newlyOver) afterTurn(); else refresh();
+  }
+
   function undo() {
-    if (busy() || !history.length) return;
+    if (busy() || !history.length || mode === 'online') return;
     let s = history.pop();
     while (isAI(s.turn) && history.length) s = history.pop();
     if (isAI(s.turn)) return;
@@ -639,19 +683,26 @@
     const cv = document.createElement('canvas');
     cv.width = px * 2; cv.height = px * 2; cv.style.width = px + 'px'; cv.style.height = px + 'px';
     const c = cv.getContext('2d'); c.scale(2, 2);
+    const f = viewFlip; viewFlip = false;
     drawShip(c, type, side, px / 2, px / 2, px * 0.42, 0, 1);
+    viewFlip = f;
     return cv;
   }
 
   function refresh() {
     const T = $('turn');
-    if (state.winner) { T.className = ''; T.innerHTML = state.winner === 'draw' ? 'Draw' : '<span class="dot" style="background:' + COLORS[state.winner].main + '"></span>' + NAMES[state.winner] + ' is victorious'; }
+    if (state.winner) { T.className = ''; T.innerHTML = state.winner === 'draw' ? 'Draw' : '<span class="dot" style="background:' + COLORS[state.winner].main + '"></span>' + sideName(state.winner) + ' is victorious'; }
     else {
       T.className = state.turn;
-      const who = isAI(state.turn) ? NAMES[state.turn] + (aiThinking ? ' is thinking…' : ' (AI)') : NAMES[state.turn] + ' to act';
+      let who = isAI(state.turn) ? NAMES[state.turn] + (aiThinking ? ' is thinking…' : ' (AI)') : sideName(state.turn) + ' to act';
+      if (mode === 'online' && !online) who = 'Online lobby';
+      else if (online && online.side) who = state.turn === online.side ? 'Your turn' : 'Waiting for ' + online.players[state.turn];
       T.innerHTML = '<span class="dot" style="background:' + COLORS[state.turn].main + '"></span>' + who + ' <span style="float:right;color:#7f8fc0">Turn ' + (Math.floor(state.ply / 2) + 1) + '</span>';
     }
-    $('undo').disabled = busy() || !history.length;
+    $('undo').disabled = busy() || !history.length || mode === 'online';
+    $('undo').classList.toggle('hidden', mode === 'online');
+    $('resign').classList.toggle('hidden', !(online && online.side && online.status === 'playing'));
+    $('new').textContent = mode === 'online' ? 'Lobby' : 'New game';
     const card = $('card');
     const sh = selected() || (hover && shipAt(state, hover[0], hover[1]));
     card.innerHTML = '';
@@ -733,7 +784,12 @@
   });
 
   $('new').onclick = newGame;
-  $('mode').onchange = (e) => { mode = e.target.value; newGame(); };
+  $('mode').onchange = (e) => {
+    const was = mode; mode = e.target.value;
+    if (was === 'online') { window.Online.close(); leaveOnlineGame(); }
+    if (mode === 'online') { resetBoard(); refresh(); window.Online.open(); } else newGame();
+  };
+  $('resign').onclick = () => window.Online.resign();
   $('undo').onclick = undo;
   $('sound').onclick = () => { soundOn = !soundOn; $('sound').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); };
   $('rules-btn').onclick = () => $('rules').classList.remove('hidden');
@@ -750,8 +806,10 @@
   }
 
   window.addEventListener('resize', resize);
+  window.VG = { enterOnlineGame, leaveOnlineGame, syncOnline };
   resize();
-  newGame();
+  if (/#game=/.test(location.hash)) { mode = 'online'; $('mode').value = 'online'; resetBoard(); refresh(); setTimeout(() => window.Online.open()); }
+  else newGame();
   requestAnimationFrame(frame);
   window.__game = { get state() { return state; }, perform, E, toPx };
 })();

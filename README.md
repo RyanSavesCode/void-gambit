@@ -16,3 +16,16 @@ Play against the AI (Easy / Normal / Hard) or hot-seat with a friend.
 | Dreadnought | 3 | Up to 2 along lines or diagonals | Any target within 3, line of sight |
 
 The map is mirror-symmetric with flank lanes, a central black hole and rifts: gaps block movement but not fire; asteroids block both. `node test/selfplay.js normal hard` runs an AI-vs-AI game.
+
+## Online multiplayer
+
+The repo includes a small dependency-free Node server with quick accounts (username + password), a lobby, invite links, live games, spectating and a leaderboard.
+
+```sh
+npm start            # or: node server/server.js
+# open http://localhost:3000 and choose "Online multiplayer"
+```
+
+- `PORT` (default `3000`) and `DATA_DIR` (default `./data`) configure the server. Accounts and games are saved as JSON in `DATA_DIR`.
+- Moves are validated on the server; clients long-poll for updates, so it works behind any HTTP proxy.
+- To host it publicly, deploy the repo to any Node host. `render.yaml` sets it up on [Render](https://render.com) (New > Blueprint > pick this repo). Render's free plan wipes the disk on restart, so add a persistent disk and point `DATA_DIR` at it to keep accounts.

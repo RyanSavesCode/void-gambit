@@ -38,3 +38,24 @@ button.active { background: #1d4f2e; border-color: #4fe08a; color: #c9ffdc; }
 .ship-row { display: flex; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid #16204a; }
 .ship-row canvas { flex: none; }
 @media (max-width: 800px) { #app { flex-direction: column; } #side { width: 100%; height: 45vh; border-left: 0; border-top: 1px solid #1d2a55; } }
+#online { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2,3,10,.55); z-index: 5; }
+.online-box { width: min(520px, 94%); max-height: 92%; overflow-y: auto; background: #0a1028; border: 1px solid #2c3d7a; border-radius: 12px; padding: 20px 24px; font-size: 14px; box-shadow: 0 0 40px rgba(80,140,255,.25); }
+.online-box h2 { margin: 0 0 8px; color: #8fd8ff; }
+.online-box h3 { margin: 16px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #7f8fc0; }
+.online-box form { display: flex; flex-direction: column; gap: 10px; }
+.online-box select { flex: 1; }
+.online-box input { background: #070b1f; color: #d8e2ff; border: 1px solid #2c3d7a; border-radius: 6px; padding: 9px 10px; font: inherit; width: 100%; }
+.online-box button.primary { background: #1a4a8a; border-color: #4f9fff; }
+.online-box .error { color: #ff8e9c; min-height: 18px; }
+.online-box .muted, .muted { color: #7f8fc0; }
+.online-box .small { font-size: 12px; margin-top: 12px; }
+.online-box a { color: #8fd8ff; }
+.online-box table { width: 100%; border-collapse: collapse; }
+.online-box td { padding: 3px 4px; border-top: 1px solid #16204a; }
+.lobby-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.game-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #16204a; }
+.game-row > span:first-child { flex: 1; }
+.game-row button { flex: none; padding: 5px 12px; }
+.game-row .b { color: #7fd4ff; } .game-row .r { color: #ff8e9c; }
+.your-turn { color: #5fe39a; }
+.waiting { background: #0b1636; border: 1px dashed #3a5fb0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
