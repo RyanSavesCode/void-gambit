@@ -51,7 +51,7 @@
       const x = SQ3 * (q + r / 2), y = 1.5 * r;
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     }
-    size = Math.min(w / (x1 - x0 + SQ3 + 0.5), h / (y1 - y0 + 2.5));
+    size = Math.min(w / (x1 - x0 + SQ3 + 0.2), h / (y1 - y0 + 2.2));
     ox = w / 2 - size * (x0 + x1) / 2; oy = h / 2 - size * (y0 + y1) / 2;
     stars = [];
     let seed = 7;
