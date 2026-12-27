@@ -1,11 +1,31 @@
 (function (root) {
   'use strict';
 
-  const R = 6;
-  const W = 2 * R + 1;
+  const G = 10;
+  const W = 2 * G + 1;
+  const HOME = 6;
   const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
   const DIAGS = [[2, -1], [1, -2], [-1, -1], [-2, 1], [-1, 2], [1, 1]];
-  const ASTEROIDS = [[-3, 0], [3, 0], [-1, 1], [1, -1], [-5, 3], [5, -3], [2, 2], [-2, -2]];
+  // Map rows in doubled coordinates (col = 2q + r). Only r >= 0 is listed; the map is mirrored
+  // top-to-bottom, and every row is mirrored left-to-right, so both fleets get the same terrain.
+  const MAP_ROWS = {
+    0: [4, 6, 8, 10, 12],
+    1: [3, 5, 9, 11],
+    2: [0, 2, 4, 8, 10, 12],
+    3: [1, 3, 7, 9, 11],
+    4: [0, 2, 4, 6, 8, 10],
+    5: [1, 3, 5, 7],
+    6: [0, 2, 4, 6],
+    7: [1, 3],
+  };
+  const ASTEROID_COLS = [[3, 3], [10, 2], [6, 4]];
+  const symmetric = (pairs) => {
+    const out = new Set();
+    for (const [col, r] of pairs) for (const c of [col, -col]) for (const rr of [r, -r]) out.add(c + ',' + rr);
+    return [...out].map((k) => { const [c, rr] = k.split(',').map(Number); return [(c - rr) / 2, rr]; });
+  };
+  const CELLS = symmetric([].concat(...Object.keys(MAP_ROWS).map((r) => MAP_ROWS[r].map((c) => [c, +r]))));
+  const ASTEROIDS = symmetric(ASTEROID_COLS);
   const BUILD_COOLDOWN = 3;
   const MAX_DRONES = 6;
   const DRAW_PLY = 300;
@@ -18,7 +38,7 @@
     frigate: { name: 'Frigate', hp: 2, value: 5,
       desc: 'Slides any distance along the 6 straight lines. Cannon fires along those lines up to 4 hexes.' },
     lancer: { name: 'Lancer', hp: 1, value: 4,
-      desc: 'Slides along the 6 diagonals. Rail beam fires down a diagonal up to 5 hexes and pierces every enemy in its path.' },
+      desc: 'Slides along the 6 diagonals. Rail beam fires 3 diagonal steps (6 hexes) and pierces every enemy in its path.' },
     interceptor: { name: 'Interceptor', hp: 1, value: 3,
       desc: 'Warps exactly 2 hexes away, jumping over anything. Shoots ships up to 2 hexes away in line of sight.' },
     nova: { name: 'Nova Bomber', hp: 2, value: 4,
@@ -27,17 +47,17 @@
       desc: 'Moves 1. Shoots adjacent ships. A Drone that reaches the enemy back row is promoted to a Dreadnought.' },
   };
 
-  const idx = (q, r) => (q + R) * W + (r + R);
-  const inBounds = (q, r) => Math.abs(q) <= R && Math.abs(r) <= R && Math.abs(q + r) <= R;
+  const idx = (q, r) => (q + G) * W + (r + G);
+  const inGrid = (q, r) => Math.abs(q) <= G && Math.abs(r) <= G;
+  const ON_BOARD = new Uint8Array(W * W);
+  for (const [q, r] of CELLS) ON_BOARD[idx(q, r)] = 1;
+  const inBounds = (q, r) => inGrid(q, r) && ON_BOARD[idx(q, r)] === 1;
   const dist = (aq, ar, bq, br) => (Math.abs(aq - bq) + Math.abs(ar - br) + Math.abs(aq + ar - bq - br)) / 2;
   const other = (side) => (side === 'blue' ? 'red' : 'blue');
-  const homeRow = (side) => (side === 'blue' ? R : -R);
+  const reachedEnemyHome = (sh) => (sh.side === 'blue' ? sh.r <= -HOME : sh.r >= HOME);
 
   const ASTEROID = new Uint8Array(W * W);
   for (const [q, r] of ASTEROIDS) ASTEROID[idx(q, r)] = 1;
-
-  const CELLS = [];
-  for (let q = -R; q <= R; q++) for (let r = -R; r <= R; r++) if (inBounds(q, r)) CELLS.push([q, r]);
 
   function newGame() {
     const s = { ships: [], turn: 'blue', ply: 0, winner: null, nextId: 1 };
@@ -70,6 +90,8 @@
 
   const blocked = (q, r) => !inBounds(q, r) || ASTEROID[idx(q, r)] === 1;
   const free = (occ, q, r) => !blocked(q, r) && !occ[idx(q, r)];
+  // Gaps in the map stop ships but not shots; only asteroids and ships block fire.
+  const blocksFire = (q, r) => !inGrid(q, r) || ASTEROID[idx(q, r)] === 1;
 
   function slide(occ, sh, dirs, max) {
     const out = [];
@@ -135,7 +157,7 @@
     for (let i = 1; i < n; i++) {
       const t = i / n;
       const [q, r] = cubeRound(aq + 1e-6 + (bq - aq) * t, ar + 2e-6 + (br - ar) * t);
-      if (blocked(q, r) || occ[idx(q, r)]) return false;
+      if (blocksFire(q, r) || occ[idx(q, r)]) return false;
     }
     return true;
   }
@@ -158,7 +180,7 @@
         let q = sh.q, r = sh.r;
         for (let k = 0; k < 4; k++) {
           q += dq; r += dr;
-          if (blocked(q, r)) break;
+          if (blocksFire(q, r)) break;
           const o = occ[idx(q, r)];
           if (!o) continue;
           if (o.side !== sh.side) out.push({ type: 'attack', id: sh.id, q, r, hits: [o.id], cells: [[q, r]] });
@@ -169,9 +191,9 @@
       for (const [dq, dr] of DIAGS) {
         let q = sh.q, r = sh.r, endQ = q, endR = r;
         const hits = [], cells = [];
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 3; k++) {
           q += dq; r += dr;
-          if (blocked(q, r)) break;
+          if (blocksFire(q, r)) break;
           endQ = q; endR = r;
           const o = occ[idx(q, r)];
           if (o && o.side !== sh.side) { hits.push(o.id); cells.push([q, r]); }
@@ -229,7 +251,7 @@
           if (t) damage(ns, t, events);
         }
       }
-      if (sh.type === 'drone' && sh.r === homeRow(other(sh.side))) {
+      if (sh.type === 'drone' && reachedEnemyHome(sh)) {
         sh.type = 'dreadnought'; sh.hp = TYPES.dreadnought.hp;
         events.push({ type: 'promote', id: sh.id, q: sh.q, r: sh.r });
       }
@@ -255,8 +277,8 @@
     return { state: ns, events };
   }
 
-  const api = { R, DIRS, DIAGS, ASTEROIDS, TYPES, CELLS, MAX_DRONES, BUILD_COOLDOWN, DRAW_PLY,
-    idx, inBounds, dist, other, homeRow, isAsteroid: (q, r) => ASTEROID[idx(q, r)] === 1,
+  const api = { HOME, DIRS, DIAGS, ASTEROIDS, TYPES, CELLS, MAX_DRONES, BUILD_COOLDOWN, DRAW_PLY,
+    idx, inBounds, dist, other, isAsteroid: (q, r) => ASTEROID[idx(q, r)] === 1,
     newGame, cloneState, occupancy, moveTargets, attackOptions, buildTargets, shipActions,
     legalActions, applyAction, hasLOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

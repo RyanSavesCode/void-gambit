@@ -44,9 +44,13 @@
     dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     canvas.width = w * dpr; canvas.height = h * dpr;
-    const R = E.R;
-    size = Math.min(w / (SQ3 * (2 * R + 1) + 0.6), h / (3 * R + 2.6));
-    ox = w / 2; oy = h / 2;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [q, r] of E.CELLS) {
+      const x = SQ3 * (q + r / 2), y = 1.5 * r;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    size = Math.min(w / (x1 - x0 + SQ3 + 0.5), h / (y1 - y0 + 2.5));
+    ox = w / 2 - size * (x0 + x1) / 2; oy = h / 2 - size * (y0 + y1) / 2;
     stars = [];
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -407,6 +411,59 @@
     return { q, r, pts, craters, rot: rnd() * 6 };
   });
 
+  function drawSingularity(c, t) {
+    const [x, y] = toPx(0, 0), rad = size * 1.25;
+    c.save();
+    const halo = c.createRadialGradient(x, y, rad * 0.3, x, y, rad * 2.2);
+    halo.addColorStop(0, 'rgba(255,170,90,0.35)'); halo.addColorStop(0.35, 'rgba(160,80,255,0.18)'); halo.addColorStop(1, 'rgba(60,20,120,0)');
+    c.fillStyle = halo; c.beginPath(); c.arc(x, y, rad * 2.2, 0, 6.29); c.fill();
+    c.translate(x, y); c.scale(1, 0.42); c.rotate(t * 0.0004);
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      c.strokeStyle = ['rgba(255,190,110,0.55)', 'rgba(255,120,80,0.35)', 'rgba(190,120,255,0.3)'][i];
+      c.lineWidth = size * (0.18 - i * 0.04);
+      c.beginPath(); c.arc(0, 0, rad * (0.85 + i * 0.22), i, i + 4.6); c.stroke();
+    }
+    c.restore();
+    c.save();
+    const core = c.createRadialGradient(x, y, 0, x, y, rad * 0.62);
+    core.addColorStop(0, '#000'); core.addColorStop(0.8, '#000'); core.addColorStop(1, 'rgba(255,200,140,0.9)');
+    c.fillStyle = core; c.beginPath(); c.arc(x, y, rad * 0.62, 0, 6.29); c.fill();
+    c.restore();
+  }
+
+  const RIFTS = (() => {
+    const out = [], seen = new Set();
+    for (const [q, r] of E.CELLS) for (const [dq, dr] of E.DIRS) {
+      const nq = q + dq, nr = r + dr, k = nq + ',' + nr;
+      if (seen.has(k) || E.inBounds(nq, nr) || E.dist(0, 0, nq, nr) <= 1) continue;
+      seen.add(k);
+      const n = E.DIRS.filter(([a, b]) => E.inBounds(nq + a, nr + b)).length;
+      if (n >= 4) out.push([nq, nr, Math.random() * 6.28]);
+    }
+    return out;
+  })();
+
+  function drawRifts(c, t) {
+    c.save();
+    for (const [q, r, ph] of RIFTS) {
+      const [x, y] = toPx(q, r);
+      const g = c.createRadialGradient(x, y, 0, x, y, size);
+      const a = 0.16 + 0.06 * Math.sin(t * 0.002 + ph);
+      g.addColorStop(0, 'rgba(170,90,255,' + a + ')'); g.addColorStop(1, 'rgba(90,30,160,0)');
+      c.fillStyle = g; hexPath(c, x, y, size); c.fill();
+      c.strokeStyle = 'rgba(200,140,255,' + (a + 0.1) + ')'; c.lineWidth = 1.2;
+      c.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const ang = ph + i * 2.1 + t * 0.0003;
+        c.moveTo(x + Math.cos(ang) * size * 0.15, y + Math.sin(ang) * size * 0.15);
+        c.lineTo(x + Math.cos(ang + 0.5) * size * 0.6, y + Math.sin(ang + 0.5) * size * 0.6);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+
   function drawBoard(c, t) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const bg = c.createRadialGradient(w * 0.3, h * 0.25, 0, w * 0.5, h * 0.5, Math.max(w, h));
@@ -423,14 +480,16 @@
       c.fillStyle = '#fff'; c.fillRect(sx, sy, sr, sr);
     }
     c.globalAlpha = 1;
+    drawSingularity(c, t);
+    drawRifts(c, t);
     for (const [q, r] of E.CELLS) {
       const [x, y] = toPx(q, r);
       hexPath(c, x, y, size * 0.96);
-      let fill = 'rgba(30,45,100,0.22)';
-      if (r === E.R) fill = 'rgba(79,195,255,0.08)';
-      if (r === -E.R) fill = 'rgba(255,90,110,0.08)';
+      let fill = 'rgba(40,60,130,0.34)';
+      if (r >= E.HOME) fill = 'rgba(79,195,255,0.09)';
+      if (r <= -E.HOME) fill = 'rgba(255,90,110,0.09)';
       c.fillStyle = fill; c.fill();
-      c.strokeStyle = 'rgba(110,150,255,0.22)'; c.lineWidth = 1; c.stroke();
+      c.strokeStyle = 'rgba(120,165,255,0.32)'; c.lineWidth = 1; c.stroke();
     }
     for (const a of ASTEROID_SHAPES) {
       const [x, y] = toPx(a.q, a.r);
@@ -694,5 +753,5 @@
   resize();
   newGame();
   requestAnimationFrame(frame);
-  window.__game = { get state() { return state; }, perform, E };
+  window.__game = { get state() { return state; }, perform, E, toPx };
 })();

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Void Gambit</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -39,9 +39,10 @@
   <div class="rules-box">
     <button id="rules-close">&times;</button>
     <h2>How to play</h2>
-    <p>Two fleets face off across a hexagonal sector. Players alternate turns. On your turn pick <b>one</b> ship and either <b>move</b> it or <b>shoot</b> with it. Destroy the enemy <b>Mothership</b> to win.</p>
+    <p>Two fleets face off across a fractured sector: open flanks, a narrow central corridor around a black hole, and rifts in between. Players alternate turns. On your turn pick <b>one</b> ship and either <b>move</b> it or <b>shoot</b> with it. Destroy the enemy <b>Mothership</b> to win.</p>
     <ul>
       <li>Every hit deals 1 damage. Pips under a ship show its hull points.</li>
+      <li>Gaps in the map (including the black hole) can't be entered, but shots fly straight across them.</li>
       <li>Asteroids block movement and line of fire. Ships block line of fire too, except for the Lancer's piercing beam and the Interceptor's warp jump.</li>
       <li>Click a ship to see where it can go (dots) and what it can hit (red reticles). Click an enemy ship to see its threat range.</li>
       <li>Select your Mothership and press <b>Launch Drone</b> (or <b>B</b>) to build a Drone in an adjacent hex.</li>
@@ -50,8 +51,8 @@
     <div id="rules-ships"></div>
   </div>
 </div>
-<script src="src/engine.js"></script>
-<script src="src/ai.js"></script>
-<script src="src/ui.js"></script>
+<script src="src/engine.js?v=2"></script>
+<script src="src/ai.js?v=2"></script>
+<script src="src/ui.js?v=2"></script>
 </body>
 </html>

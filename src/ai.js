@@ -19,7 +19,7 @@
       const foe = ms[E.other(sh.side)];
       if (foe && sh.type !== 'mothership') {
         const d = E.dist(sh.q, sh.r, foe.q, foe.r);
-        v += Math.max(0, 6 - d) * 0.08;
+        v += (14 - Math.min(d, 14)) * 0.07;
       }
       const own = ms[sh.side];
       if (own && sh.type !== 'mothership' && E.dist(sh.q, sh.r, own.q, own.r) === 1) v += 0.15;
