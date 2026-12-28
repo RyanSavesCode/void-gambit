@@ -716,17 +716,15 @@
       const hp = document.createElement('div'); hp.className = 'hp'; hp.textContent = 'Hull ' + sh.hp + ' / ' + T2.hp + (sh.type === 'mothership' ? ' · Drone launch ' + (sh.cd ? 'in ' + sh.cd + ' turn' + (sh.cd > 1 ? 's' : '') : 'ready') : '');
       card.appendChild(hp);
       const d = document.createElement('div'); d.textContent = T2.desc; card.appendChild(d);
-      if (sh.type === 'mothership' && canCommand(sh) && sh.id === selectedId) {
-        const b = document.createElement('button');
-        const avail = E.buildTargets(state, sh).length > 0;
-        b.textContent = buildMode ? 'Cancel launch' : 'Launch Drone (B)';
-        b.className = buildMode ? 'active' : '';
-        b.disabled = !avail && !buildMode;
-        if (!avail) b.title = sh.cd ? 'Recharging' : 'No space or Drone limit reached';
-        b.onclick = () => { buildMode = !buildMode; refresh(); };
-        card.appendChild(b);
-      }
     }
+    const L = $('launch'), ms = selected();
+    if (ms && ms.type === 'mothership' && canCommand(ms)) {
+      const avail = E.buildTargets(state, ms).length > 0;
+      L.classList.remove('hidden');
+      L.textContent = buildMode ? 'Cancel launch' : avail ? 'Launch Drone (B)' : ms.cd ? 'Drone launch in ' + ms.cd + ' turn' + (ms.cd > 1 ? 's' : '') : 'Drone limit reached';
+      L.className = buildMode ? 'active' : '';
+      L.disabled = !avail && !buildMode;
+    } else L.classList.add('hidden');
     const F = $('fleets'); F.innerHTML = '';
     for (const side of ['blue', 'red']) {
       const ships = state.ships.filter((x) => x.side === side);
@@ -790,6 +788,7 @@
     if (mode === 'online') { resetBoard(); refresh(); window.Online.open(); } else newGame();
   };
   $('resign').onclick = () => window.Online.resign();
+  $('launch').onclick = () => { buildMode = !buildMode; refresh(); };
   $('undo').onclick = undo;
   $('sound').onclick = () => { soundOn = !soundOn; $('sound').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); };
   $('rules-btn').onclick = () => $('rules').classList.remove('hidden');

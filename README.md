@@ -12,7 +12,7 @@ Play against the AI (Easy / Normal / Hard) or hot-seat with a friend.
 | Nova Bomber | 2 | Up to 2 hexes | No guns; every move hits all adjacent enemies |
 | Interceptor | 1 | Warps exactly 2 hexes | Up to 2 hexes, line of sight |
 | Frigate | 2 | Any distance along straight lines | Along straight lines, up to 4 |
-| Lancer | 1 | Any distance along diagonals | Piercing beam along a diagonal, 3 diagonal steps |
+| Lancer | 1 | Up to 3 steps along diagonals | Piercing beam along a diagonal, 2 diagonal steps (4 hexes) |
 | Dreadnought | 3 | Up to 2 along lines or diagonals | Any target within 3, line of sight |
 
 The map is mirror-symmetric with flank lanes, a central black hole and rifts: gaps block movement but not fire; asteroids block both. `node test/selfplay.js normal hard` runs an AI-vs-AI game.

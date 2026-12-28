@@ -59,3 +59,5 @@ button.active { background: #1d4f2e; border-color: #4fe08a; color: #c9ffdc; }
 .game-row .b { color: #7fd4ff; } .game-row .r { color: #ff8e9c; }
 .your-turn { color: #5fe39a; }
 .waiting { background: #0b1636; border: 1px dashed #3a5fb0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+#launch { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 4; font-size: 15px; padding: 10px 22px; border-radius: 22px; background: #1a4a8a; border-color: #4f9fff; box-shadow: 0 0 18px rgba(80,160,255,.45); }
+#launch.active { background: #1d4f2e; border-color: #4fe08a; }

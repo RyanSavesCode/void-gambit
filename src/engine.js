@@ -38,7 +38,7 @@
     frigate: { name: 'Frigate', hp: 2, value: 5,
       desc: 'Slides any distance along the 6 straight lines. Cannon fires along those lines up to 4 hexes.' },
     lancer: { name: 'Lancer', hp: 1, value: 4,
-      desc: 'Slides along the 6 diagonals. Rail beam fires 3 diagonal steps (6 hexes) and pierces every enemy in its path.' },
+      desc: 'Slides up to 3 steps along the 6 diagonals. Rail beam fires 2 diagonal steps (4 hexes) and pierces every enemy in its path.' },
     interceptor: { name: 'Interceptor', hp: 1, value: 3,
       desc: 'Warps exactly 2 hexes away, jumping over anything. Shoots ships up to 2 hexes away in line of sight.' },
     nova: { name: 'Nova Bomber', hp: 2, value: 4,
@@ -115,7 +115,7 @@
       case 'frigate':
         return slide(occ, sh, DIRS, 99);
       case 'lancer':
-        return slide(occ, sh, DIAGS, 99);
+        return slide(occ, sh, DIAGS, 3);
       case 'dreadnought':
         return slide(occ, sh, DIRS, 2).concat(slide(occ, sh, DIAGS, 2));
       case 'interceptor': {
@@ -191,7 +191,7 @@
       for (const [dq, dr] of DIAGS) {
         let q = sh.q, r = sh.r, endQ = q, endR = r;
         const hits = [], cells = [];
-        for (let k = 0; k < 3; k++) {
+        for (let k = 0; k < 2; k++) {
           q += dq; r += dr;
           if (blocksFire(q, r)) break;
           endQ = q; endR = r;
