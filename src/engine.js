@@ -204,6 +204,31 @@
     return out;
   }
 
+  function fireZone(s, sh, occ) {
+    occ = occ || occupancy(s);
+    const out = [];
+    const ok = (q, r) => inBounds(q, r) && ASTEROID[idx(q, r)] !== 1 && !(occ[idx(q, r)] && occ[idx(q, r)].side === sh.side);
+    if (sh.type in RANGE) {
+      const rng = RANGE[sh.type];
+      for (const [q, r] of CELLS) {
+        const d = dist(sh.q, sh.r, q, r);
+        if (d >= 1 && d <= rng && ok(q, r) && hasLOS(occ, sh.q, sh.r, q, r)) out.push([q, r]);
+      }
+    } else if (sh.type === 'frigate' || sh.type === 'lancer') {
+      const beam = sh.type === 'lancer';
+      for (const [dq, dr] of beam ? DIAGS : DIRS) {
+        let q = sh.q, r = sh.r;
+        for (let k = 0; k < (beam ? 2 : 4); k++) {
+          q += dq; r += dr;
+          if (blocksFire(q, r)) break;
+          if (ok(q, r)) out.push([q, r]);
+          if (!beam && occ[idx(q, r)]) break;
+        }
+      }
+    }
+    return out;
+  }
+
   function buildTargets(s, sh, occ) {
     if (sh.type !== 'mothership' || sh.cd > 0) return [];
     const drones = s.ships.filter((x) => x.side === sh.side && x.type === 'drone').length;
@@ -279,7 +304,7 @@
 
   const api = { HOME, DIRS, DIAGS, ASTEROIDS, TYPES, CELLS, MAX_DRONES, BUILD_COOLDOWN, DRAW_PLY,
     idx, inBounds, dist, other, isAsteroid: (q, r) => ASTEROID[idx(q, r)] === 1,
-    newGame, cloneState, occupancy, moveTargets, attackOptions, buildTargets, shipActions,
+    newGame, cloneState, occupancy, moveTargets, attackOptions, fireZone, buildTargets, shipActions,
     legalActions, applyAction, hasLOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Engine = api;

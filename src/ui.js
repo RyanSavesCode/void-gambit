@@ -557,9 +557,25 @@
     c.restore();
   }
 
+  function drawFireZone(c, sh, alpha) {
+    c.globalAlpha = alpha;
+    for (const [q, r] of E.fireZone(state, sh)) {
+      const [x, y] = toPx(q, r);
+      hexPath(c, x, y, size * 0.9); c.fillStyle = 'rgba(255,60,80,0.24)'; c.fill();
+      c.strokeStyle = 'rgba(255,90,105,0.7)'; c.lineWidth = 1.5; c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+
   function drawHighlights(c, t) {
-    const sh = anim ? null : selected();
-    if (!sh) return;
+    if (anim) return;
+    const sh = selected();
+    if (!sh) {
+      const hv = hover && shipAt(state, hover[0], hover[1]);
+      if (hv) drawFireZone(c, hv, 0.6);
+      return;
+    }
+    if (!(buildMode && canCommand(sh))) drawFireZone(c, sh, canCommand(sh) ? 1 : 0.6);
     const [sx, sy] = toPx(sh.q, sh.r);
     const mine = canCommand(sh);
     hexPath(c, sx, sy, size * 0.96);
@@ -707,7 +723,7 @@
     const sh = selected() || (hover && shipAt(state, hover[0], hover[1]));
     card.innerHTML = '';
     if (!sh) {
-      card.innerHTML = '<div class="hint">Select one of your ships. Each turn, one ship either <b>moves</b> or <b>shoots</b>. Destroy the enemy Mothership to win.<br><br>Dots = move, red reticles = targets.</div>';
+      card.innerHTML = '<div class="hint">Select one of your ships. Each turn, one ship either <b>moves</b> or <b>shoots</b>. Destroy the enemy Mothership to win.<br><br>Dots = move, red hexes = firing range, reticles = targets. Hover any ship to see its range.</div>';
     } else {
       const T2 = E.TYPES[sh.type];
       const h = document.createElement('h3'); h.appendChild(shipIcon(sh.type, sh.side, 34));
