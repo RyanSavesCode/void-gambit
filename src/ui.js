@@ -322,16 +322,18 @@
     for (const ev of res.events) {
       if (ev.type === 'move') {
         const warp = shooter.type === 'interceptor';
-        an.mover = { id: ev.id, from: ev.from, to: ev.to, dur: 320, warp };
-        hitAt = 330;
+        const d = E.dist(ev.from[0], ev.from[1], ev.to[0], ev.to[1]);
+        const dur = warp ? 720 : Math.min(1100, 420 + 110 * d);
+        an.mover = { id: ev.id, from: ev.from, to: ev.to, dur, warp };
+        hitAt = dur + 10;
         sfx.move();
-        if (warp) { warpFx(0, ev.from[0], ev.from[1], shooter.side); warpFx(160, ev.to[0], ev.to[1], shooter.side); }
+        if (warp) { warpFx(0, ev.from[0], ev.from[1], shooter.side); warpFx(dur - 120, ev.to[0], ev.to[1], shooter.side); }
       } else if (ev.type === 'shot') {
         hitAt = ev.beam ? 120 : 160;
         laserFx(ev.from, ev.to, shooter.side, ev.beam);
         (ev.beam ? sfx.beam : sfx.laser)();
       } else if (ev.type === 'nova') {
-        novaFx(330, ev.q, ev.r); later(330, sfx.nova);
+        novaFx(hitAt, ev.q, ev.r); later(hitAt, sfx.nova);
       } else if (ev.type === 'damage') {
         hitFx(hitAt, ev.q, ev.r); later(hitAt, sfx.hit);
         an.hp[ev.id] = an.hp[ev.id] || [];
@@ -345,7 +347,7 @@
         an.built = { id: ev.id, side: shooter.side, q: ev.q, r: ev.r, from: ev.from };
         warpFx(0, ev.q, ev.r, shooter.side); sfx.build();
       } else if (ev.type === 'promote') {
-        later(340, () => { warpFx(0, ev.q, ev.r, shooter.side); sfx.build(); });
+        later(hitAt + 10, () => { warpFx(0, ev.q, ev.r, shooter.side); sfx.build(); });
       }
     }
     an.total = Math.max(an.total, hitAt + 350);
@@ -641,18 +643,42 @@
   function drawShips(c, t, now) {
     let ships = state.ships;
     if (anim) ships = anim.prev.ships.filter((x) => !(anim.gone[x.id] && now >= anim.gone[x.id]));
+    const flying = anim && anim.mover ? ships.find((x) => x.id === anim.mover.id) : null;
+    if (flying) ships = ships.filter((x) => x !== flying).concat([flying]);
     for (const sh of ships) {
-      let [x, y] = toPx(sh.q, sh.r), alpha = 1, hp = sh.hp;
-      if (anim && anim.mover && anim.mover.id === sh.id) {
+      let [x, y] = toPx(sh.q, sh.r), alpha = 1, hp = sh.hp, rot = 0, lift = 0, grow = 1;
+      const scale = sh.type === 'mothership' ? 0.95 : sh.type === 'drone' ? 0.62 : sh.type === 'dreadnought' ? 0.85 : 0.75;
+      if (sh === flying) {
         const m = anim.mover, p = Math.min(1, (now - anim.start) / m.dur), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
         const [x1, y1] = toPx(m.from[0], m.from[1]), [x2, y2] = toPx(m.to[0], m.to[1]);
-        if (m.warp) { if (p < 0.5) { alpha = 1 - p * 2; } else { x = x2; y = y2; alpha = (p - 0.5) * 2; } if (p < 0.5) { x = x1; y = y1; } }
-        else { x = x1 + (x2 - x1) * e; y = y1 + (y2 - y1) * e; }
+        const peak = size * (m.warp ? 1.5 : 0.6), arc = Math.sin(Math.PI * e);
+        const at = (k) => [x1 + (x2 - x1) * k, y1 + (y2 - y1) * k - peak * Math.sin(Math.PI * k)];
+        x = x1 + (x2 - x1) * e; y = y1 + (y2 - y1) * e; lift = peak * arc; grow = 1 + 0.3 * arc;
+        // ground shadow
+        c.save(); c.globalAlpha = 0.45 * arc; c.fillStyle = '#000';
+        c.beginPath(); c.ellipse(x, y + size * 0.15, size * scale * 0.7, size * scale * 0.3, 0, 0, 6.29); c.fill(); c.restore();
+        // engine trail
+        c.save(); c.globalCompositeOperation = 'lighter';
+        for (let i = 1; i <= 12; i++) {
+          const k = e - i * 0.025;
+          if (k <= 0) break;
+          const [tx, ty] = at(k);
+          c.globalAlpha = 0.5 * (1 - i / 13) * Math.min(1, arc * 3);
+          c.fillStyle = COLORS[sh.side].main;
+          c.beginPath(); c.arc(tx, ty, size * 0.14 * (1 - i / 14), 0, 6.29); c.fill();
+        }
+        c.restore();
+        const facing = ((sh.side === 'red') !== viewFlip) ? Math.PI / 2 : -Math.PI / 2;
+        let turn = Math.atan2(y2 - y1, x2 - x1) - facing;
+        while (turn > Math.PI) turn -= 2 * Math.PI;
+        while (turn < -Math.PI) turn += 2 * Math.PI;
+        rot = turn * Math.min(1, arc * 2.2);
+        y -= lift;
       }
       if (anim && anim.hp[sh.id]) hp -= anim.hp[sh.id].filter((tt) => now >= tt).length;
       const flash = anim && anim.hp[sh.id] && anim.hp[sh.id].some((tt) => now >= tt && now - tt < 150);
-      const scale = sh.type === 'mothership' ? 0.95 : sh.type === 'drone' ? 0.62 : sh.type === 'dreadnought' ? 0.85 : 0.75;
-      drawShip(c, sh.type, sh.side, x, y, size * scale, t, alpha);
+      if (rot) { c.save(); c.translate(x, y); c.rotate(rot); drawShip(c, sh.type, sh.side, 0, 0, size * scale * grow, t, alpha); c.restore(); }
+      else drawShip(c, sh.type, sh.side, x, y, size * scale * grow, t, alpha);
       if (flash) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.arc(x, y, size * 0.5, 0, 6.29); c.fill(); c.restore(); }
       drawPips(c, x, y, Math.max(0, hp), E.TYPES[sh.type].hp, sh.side);
       if (sh.type === 'mothership' && sh.cd > 0) {
