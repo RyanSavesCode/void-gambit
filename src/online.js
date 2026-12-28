@@ -156,12 +156,13 @@
   }
 
   function open() {
-    if (location.protocol === 'file:') {
-      show('<h2>Play online</h2><p>Online play needs the Void Gambit server. Run <code>node server/server.js</code> and open the page it serves.</p>');
-      return;
-    }
-    if (!token) return authView();
-    call('GET', '/api/lobby').then((L) => { if (!L.me) authView(); else { me = L.me; afterLogin(); } }).catch(() => authView());
+    const noServer = () => show('<h2>Play online</h2><p>Online play needs the Void Gambit server, which this copy of the game is not connected to. ' +
+      'Run <code>npm start</code> from the repo and open the page it serves. AI and 2-player modes work here.</p>');
+    if (location.protocol === 'file:') return noServer();
+    fetch('/api/lobby', { headers: token ? { Authorization: 'Bearer ' + token } : {} })
+      .then((r) => r.json())
+      .then((L) => { if (!L.me) authView(); else { me = L.me; afterLogin(); } })
+      .catch(noServer);
   }
   function close() { stopLobby(); stopGame(); hide(); }
 
